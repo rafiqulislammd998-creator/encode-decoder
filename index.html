@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Redwan Base64 Toolkit</title>
+  <meta name="description" content="Advanced Base64 encoder/decoder — text, files, URL-safe, history, share links." />
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: '#6366f1', // Indigo 500
+            secondary: '#ec4899', // Pink 500
+            dark: '#0f172a', // Slate 900
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    
+    body { font-family: 'Inter', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    textarea { resize: vertical; min-height: 120px; }
+    
+    /* Glassmorphism utilities */
+    .glass {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    .dark .glass {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    
+    .dropzone { transition: all .2s ease; }
+    .btn-primary { @apply bg-indigo-600 hover:bg-indigo-700 text-white transition-colors duration-200; }
+    .btn-secondary { @apply bg-teal-600 hover:bg-teal-700 text-white transition-colors duration-200; }
+    .btn-outline { @apply border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-200; }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <div class="fixed inset-0 z-[-1] opacity-20 dark:opacity-10 pointer-events-none overflow-hidden">
+    <div class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-indigo-400 rounded-full blur-3xl"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-pink-400 rounded-full blur-3xl"></div>
+  </div>
+
+  <div class="max-w-6xl mx-auto p-6 flex-grow w-full">
+    <header class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
+      <div>
+        <h1 class="text-3xl md:text-4xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">
+          Redwan Base64 Toolkit
+        </h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Advanced, secure, client-side encoding suite.</p>
+      </div>
+      <div class="flex gap-3 items-center">
+        <button id="themeToggle" class="p-2 rounded-full glass hover:bg-white/80 dark:hover:bg-slate-700 transition">
+          <i data-lucide="sun" class="w-5 h-5 dark:hidden"></i>
+          <i data-lucide="moon" class="w-5 h-5 hidden dark:block"></i>
+        </button>
+        <a href="#how" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Documentation</a>
+      </div>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      
+      <section class="lg:col-span-7 space-y-6">
+        
+        <div class="glass p-4 rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex gap-3 items-center">
+            <label class="text-sm font-bold uppercase tracking-wide text-slate-500">Input Mode</label>
+            <select id="inputMode" class="px-3 py-1.5 rounded-lg border-0 bg-slate-100 dark:bg-slate-800 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+              <option value="text">Text (UTF-8)</option>
+              <option value="hex">Hex String</option>
+              <option value="file">File Upload</option>
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button id="pasteBtn" class="btn-outline px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1">
+              <i data-lucide="clipboard" class="w-3 h-3"></i> Paste
+            </button>
+            <button id="clearBtn" class="btn-outline px-3 py-1.5 rounded-lg text-xs font-medium text-red-500 hover:text-red-600">Clear</button>
+          </div>
+        </div>
+
+        <div id="dropzone" class="glass rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 p-1 relative group">
+          <textarea id="inputText" placeholder="Type here or drag & drop files..." class="w-full p-4 bg-transparent outline-none mono text-sm rounded-lg focus:bg-white/50 dark:focus:bg-slate-800/50 transition-colors" spellcheck="false"></textarea>
+          <div id="fileInfo" class="absolute bottom-3 right-3 text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 px-2 py-1 rounded hidden font-medium"></div>
+        </div>
+
+        <div class="flex flex-wrap gap-4 text-sm text-slate-600 dark:text-slate-300 select-none">
+          <label class="flex items-center gap-2 cursor-pointer hover:text-indigo-500 transition">
+            <input type="checkbox" id="urlSafe" class="accent-indigo-600 rounded"> URL-safe
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer hover:text-indigo-500 transition">
+            <input type="checkbox" id="autoDetect" class="accent-indigo-600 rounded"> Auto-detect Base64
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer hover:text-indigo-500 transition">
+            <input type="checkbox" id="showPreview" class="accent-indigo-600 rounded"> Live Preview
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button id="encodeBtn" class="btn-primary py-3 rounded-xl font-bold shadow-lg shadow-indigo-500/20 flex justify-center items-center gap-2">
+            <i data-lucide="arrow-down-narrow-wide" class="w-4 h-4"></i> Encode
+          </button>
+          <button id="decodeBtn" class="btn-secondary py-3 rounded-xl font-bold shadow-lg shadow-teal-500/20 flex justify-center items-center gap-2">
+            <i data-lucide="arrow-up-narrow-wide" class="w-4 h-4"></i> Decode
+          </button>
+        </div>
+
+        <details class="glass rounded-lg">
+          <summary class="px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer text-slate-500 hover:text-indigo-500">Advanced Configuration</summary>
+          <div class="p-4 pt-0 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+             <label class="flex flex-col gap-1">
+               <span class="text-xs text-slate-500">Pad Output (Block size)</span>
+               <input id="padBlock" type="number" min="0" max="1024" class="p-1.5 rounded bg-slate-100 dark:bg-slate-800 border-none" placeholder="0">
+             </label>
+             <label class="flex flex-col gap-1">
+               <span class="text-xs text-slate-500">Character Set</span>
+               <select id="charset" class="p-1.5 rounded bg-slate-100 dark:bg-slate-800 border-none">
+                 <option value="utf-8">UTF-8</option>
+                 <option value="latin1">Latin1</option>
+               </select>
+             </label>
+          </div>
+        </details>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-bold flex items-center gap-2"><i data-lucide="terminal" class="w-5 h-5"></i> Output</h2>
+            <div class="flex gap-2">
+               <button id="copyOut" class="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700" title="Copy"><i data-lucide="copy" class="w-4 h-4"></i></button>
+               <button id="downloadOut" class="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700" title="Download"><i data-lucide="download" class="w-4 h-4"></i></button>
+               <button id="shareInput" class="p-1.5 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700" title="Share Link"><i data-lucide="share-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+          <div class="glass rounded-xl p-1 relative">
+            <textarea id="outputText" readonly class="w-full p-4 bg-transparent outline-none mono text-sm rounded-lg text-slate-600 dark:text-slate-300" placeholder="Result will appear here..."></textarea>
+            
+            <div id="preview" class="hidden mt-2 p-3 border-t border-slate-200 dark:border-slate-700">
+               <span class="text-xs font-bold text-slate-400 uppercase mb-2 block">Preview</span>
+               <div id="previewText" class="mono text-sm break-all"></div>
+               <img id="previewImg" class="max-w-full rounded-lg shadow-md hidden mx-auto border border-slate-200 dark:border-slate-700" alt="Decoded Image">
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <aside class="lg:col-span-5 space-y-6">
+        
+        <div class="glass p-5 rounded-xl shadow-sm">
+          <h3 class="font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2">
+            <i data-lucide="wrench" class="w-4 h-4"></i> Quick Tools
+          </h3>
+
+          <div class="space-y-6">
+            <div class="space-y-2">
+              <label class="text-xs font-semibold text-slate-500 uppercase">URL Encode/Decode</label>
+              <div class="flex gap-1">
+                <input id="urlTool" type="text" class="flex-1 min-w-0 p-2 text-sm rounded bg-slate-100 dark:bg-slate-800 border-none outline-none" placeholder="Enter URL...">
+              </div>
+              <div class="flex gap-2 text-xs">
+                <button id="urlEncodeBtn" class="bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 px-2 py-1 rounded hover:opacity-80">Encode</button>
+                <button id="urlDecodeBtn" class="bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300 px-2 py-1 rounded hover:opacity-80">Decode</button>
+              </div>
+            </div>
+
+            <hr class="border-slate-200 dark:border-slate-700">
+
+            <div class="space-y-2">
+               <label class="text-xs font-semibold text-slate-500 uppercase">QR Generator</label>
+               <input id="qrInput" type="text" class="w-full p-2 text-sm rounded bg-slate-100 dark:bg-slate-800 border-none outline-none" placeholder="Text for QR code...">
+               <div class="flex gap-2 mt-2">
+                 <button id="qrGenerateBtn" class="btn-primary px-3 py-1 text-xs rounded">Generate</button>
+                 <button id="qrDownloadBtn" class="btn-outline px-3 py-1 text-xs rounded">Save PNG</button>
+               </div>
+               <div class="flex justify-center mt-3 bg-white p-2 rounded-lg w-fit mx-auto shadow-sm">
+                 <canvas id="qrCanvas" class="w-32 h-32"></canvas>
+               </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass p-5 rounded-xl shadow-sm h-96 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+             <h3 class="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+               <i data-lucide="history" class="w-4 h-4"></i> History
+             </h3>
+             <button id="clearHistory" class="text-xs text-red-500 hover:text-red-600 hover:underline">Clear</button>
+          </div>
+          <div class="flex-1 overflow-y-auto pr-1 custom-scrollbar">
+            <ul id="historyList" class="space-y-2 text-sm">
+              <li class="text-center text-slate-400 text-xs mt-10">No history yet.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button id="importExample" class="btn-outline py-2 rounded-lg text-xs font-medium">Load Example</button>
+          <button id="clearAll" class="btn-outline text-red-500 py-2 rounded-lg text-xs font-medium">Reset App</button>
+        </div>
+
+      </aside>
+    </main>
+
+    <section id="how" class="mt-12 glass p-6 rounded-xl hidden target:block animate-fade-in">
+       <h3 class="text-lg font-bold mb-2">Deployment Guide</h3>
+       <ol class="list-decimal list-inside space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <li>Create a repo named <code class="bg-slate-200 dark:bg-slate-700 px-1 rounded">username.github.io</code>.</li>
+          <li>Upload this file as <code class="bg-slate-200 dark:bg-slate-700 px-1 rounded">index.html</code>.</li>
+          <li>Push changes and visit your site.</li>
+       </ol>
+    </section>
+
+  </div>
+
+  <footer class="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-6 py-10">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div class="space-y-4">
+          <h4 class="text-xl font-bold text-slate-800 dark:text-white">Redwan Toolkit</h4>
+          <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+            A privacy-first developer utility suite. All processing happens locally in your browser.
+          </p>
+          <div class="flex gap-4 pt-2">
+             <a href="#" class="text-slate-400 hover:text-indigo-500 transition"><i data-lucide="github" class="w-5 h-5"></i></a>
+             <a href="#" class="text-slate-400 hover:text-blue-400 transition"><i data-lucide="twitter" class="w-5 h-5"></i></a>
+             <a href="#" class="text-slate-400 hover:text-pink-500 transition"><i data-lucide="heart" class="w-5 h-5"></i></a>
+          </div>
+        </div>
+        <div>
+          <h5 class="font-semibold text-slate-800 dark:text-white mb-4">Quick Links</h5>
+          <ul class="space-y-2 text-sm text-slate-500 dark:text-slate-400">
+            <li><a href="#" class="hover:text-indigo-500 transition">Home</a></li>
+            <li><a href="#how" class="hover:text-indigo-500 transition">Documentation</a></li>
+            <li><a href="#" class="hover:text-indigo-500 transition">Privacy Policy</a></li>
+          </ul>
+        </div>
+        <div>
+           <h5 class="font-semibold text-slate-800 dark:text-white mb-4">Technology</h5>
+           <ul class="space-y-2 text-sm text-slate-500 dark:text-slate-400">
+             <li class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-cyan-400"></div> Tailwind CSS</li>
+             <li class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-yellow-400"></div> Vanilla JS (ES6)</li>
+             <li class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-orange-500"></div> HTML5 Canvas</li>
+           </ul>
+        </div>
+      </div>
+      <div class="border-t border-slate-200 dark:border-slate-800 mt-10 pt-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <p class="text-xs text-slate-500">© 2025 Redwan. All rights reserved.</p>
+        <p class="text-xs text-slate-500 flex items-center gap-1">
+          Made with <i data-lucide="coffee" class="w-3 h-3"></i> in Bangladesh
+        </p>
+      </div>
+    </div>
+  </footer>
+
+<script>
+// Utilities
+const toHex=b=>Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');
+const fromHex=h=>{ h=h.replace(/[^0-9a-f]/gi,''); if(h.length%2)h='0'+h; const o=new Uint8Array(h.length/2); for(let i=0;i<o.length;i++)o[i]=parseInt(h.substr(i*2,2),16); return o; };
+const utf8ToBytes=s=>new TextEncoder().encode(s);
+const bytesToUtf8=b=>new TextDecoder().decode(b);
+const base64FromBytes=(b,u=false)=>{ let s=btoa(String.fromCharCode(...b)); if(u)s=s.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); return s; };
+const bytesFromBase64=(s,u=false)=>{ if(u){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4)s+='='; } const bin=atob(s); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i); return a; };
+
+// Clipboard Wrapper
+async function copyToClip(txt){
+  try{ if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(txt); return true; } }catch(e){}
+  const ta = document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.left='-9999px';
+  document.body.appendChild(ta); ta.select(); 
+  try{ document.execCommand('copy'); document.body.removeChild(ta); return true; }catch(e){ document.body.removeChild(ta); prompt('Copy manually:',txt); return false; }
+}
+async function readClip(){
+  try{ if(navigator.clipboard && navigator.clipboard.readText) return await navigator.clipboard.readText(); }catch(e){}
+  return prompt('Paste text:') || '';
+}
+
+// DOM Elements
+const els = {
+  in: document.getElementById('inputText'),
+  out: document.getElementById('outputText'),
+  mode: document.getElementById('inputMode'),
+  urlSafe: document.getElementById('urlSafe'),
+  auto: document.getElementById('autoDetect'),
+  prev: document.getElementById('preview'),
+  prevImg: document.getElementById('previewImg'),
+  prevTxt: document.getElementById('previewText'),
+  hist: document.getElementById('historyList'),
+  drop: document.getElementById('dropzone'),
+  fileInfo: document.getElementById('fileInfo'),
+  pad: document.getElementById('padBlock'),
+  charset: document.getElementById('charset'),
+  qrCanvas: document.getElementById('qrCanvas')
+};
+
+// Theme Logic
+const toggleTheme = ()=>{
+  document.documentElement.classList.toggle('dark');
+  localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+};
+document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+if(localStorage.getItem('theme')==='dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+
+// History System
+let historyData = JSON.parse(localStorage.getItem('b64_history') || '[]');
+function renderHistory(){
+  els.hist.innerHTML = '';
+  if(historyData.length===0) els.hist.innerHTML = '<li class="text-center text-slate-400 text-xs mt-10">No history yet.</li>';
+  historyData.forEach((h, i)=>{
+    const li = document.createElement('li');
+    li.className = 'flex items-center justify-between p-2 rounded bg-white/40 dark:bg-slate-700/40 border border-slate-100 dark:border-slate-700 hover:border-indigo-300 transition-colors group';
+    li.innerHTML = `
+      <div class="truncate w-3/4 flex flex-col cursor-pointer" onclick="els.in.value=this.dataset.val">
+        <span class="font-medium text-xs text-slate-700 dark:text-slate-200 truncate">${h.val.slice(0,40)}...</span>
+        <span class="text-[10px] text-slate-400">${new Date(h.ts).toLocaleTimeString()}</span>
+      </div>
+      <button onclick="delHist(${i})" class="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+    `;
+    li.querySelector('div').dataset.val = h.val;
+    els.hist.appendChild(li);
+  });
+  if(window.lucide) lucide.createIcons();
+}
+window.delHist = (i)=>{ historyData.splice(i,1); localStorage.setItem('b64_history', JSON.stringify(historyData)); renderHistory(); };
+function addHistory(val){
+  if(!val) return;
+  historyData.unshift({ts: Date.now(), val});
+  if(historyData.length > 20) historyData.pop();
+  localStorage.setItem('b64_history', JSON.stringify(historyData));
+  renderHistory();
+}
+document.getElementById('clearHistory').addEventListener('click', ()=>{ if(confirm('Clear history?')){ historyData=[]; localStorage.removeItem('b64_history'); renderHistory(); } });
+renderHistory();
+
+// Core Functions
+function doEncode(){
+  try{
+    const m = els.mode.value;
+    const url = els.urlSafe.checked;
+    const pad = parseInt(els.pad.value||0);
+    let out = '';
+    if(m==='file') out = els.in.value;
+    else if(m==='hex') out = base64FromBytes(fromHex(els.in.value), url);
+    else out = base64FromBytes(utf8ToBytes(els.in.value), url);
+
+    if(pad>0) while(out.length%pad) out += '=';
+    
+    els.out.value = out;
+    addHistory(out);
+    els.prev.classList.add('hidden');
+  }catch(e){ alert('Error: '+e.message); }
+}
+
+function doDecode(){
+  try{
+    const txt = els.in.value.trim();
+    if(!txt) return;
+    const url = els.urlSafe.checked;
+    const bytes = bytesFromBase64(txt, url);
+    
+    let isImg = false;
+    if(bytes.length>4){
+      const sig = toHex(bytes.slice(0,4));
+      if(sig.startsWith('89504e47') || sig.startsWith('ffd8ffe0') || sig.startsWith('47494638')) isImg=true;
+    }
+
+    if(els.mode.value==='hex'){
+      els.out.value = toHex(bytes);
+    } else {
+      els.out.value = bytesToUtf8(bytes);
+    }
+    
+    addHistory(els.out.value);
+
+    if(document.getElementById('showPreview').checked){
+      els.prev.classList.remove('hidden');
+      if(isImg){
+        const blob = new Blob([bytes]);
+        els.prevImg.src = URL.createObjectURL(blob);
+        els.prevImg.classList.remove('hidden');
+        els.prevTxt.classList.add('hidden');
+      } else {
+        els.prevTxt.textContent = els.out.value.slice(0,500) + (els.out.value.length>500?'...':'');
+        els.prevTxt.classList.remove('hidden');
+        els.prevImg.classList.add('hidden');
+      }
+    }
+  }catch(e){ alert('Decode Error (check input)'); }
+}
+
+// Event Listeners
+document.getElementById('encodeBtn').addEventListener('click', doEncode);
+document.getElementById('decodeBtn').addEventListener('click', doDecode);
+document.getElementById('pasteBtn').addEventListener('click', async()=>{ els.in.value = await readClip(); });
+document.getElementById('clearBtn').addEventListener('click', ()=>{ els.in.value=''; els.fileInfo.classList.add('hidden'); });
+document.getElementById('copyOut').addEventListener('click', ()=>{ copyToClip(els.out.value); alert('Copied!'); });
+document.getElementById('shareInput').addEventListener('click', async()=>{
+  const d = btoa(encodeURIComponent(els.in.value));
+  const url = location.origin + location.pathname + '#d=' + d;
+  await copyToClip(url);
+  alert('Share link copied!');
+});
+
+// Drag Drop
+els.drop.addEventListener('dragover', e=>{ e.preventDefault(); els.drop.classList.add('border-indigo-500','bg-indigo-50','dark:bg-slate-800'); });
+els.drop.addEventListener('dragleave', e=>{ e.preventDefault(); els.drop.classList.remove('border-indigo-500','bg-indigo-50','dark:bg-slate-800'); });
+els.drop.addEventListener('drop', async e=>{
+  e.preventDefault(); els.drop.classList.remove('border-indigo-500','bg-indigo-50','dark:bg-slate-800');
+  const f = e.dataTransfer.files[0];
+  if(f){
+    els.mode.value='file';
+    els.fileInfo.textContent = f.name + ` (${Math.round(f.size/1024)} KB)`;
+    els.fileInfo.classList.remove('hidden');
+    const arr = new Uint8Array(await f.arrayBuffer());
+    els.in.value = base64FromBytes(arr, els.urlSafe.checked);
+  }
+});
+
+// Load from URL
+if(location.hash.startsWith('#d=')){
+  try{ els.in.value = decodeURIComponent(atob(location.hash.slice(3))); }catch(e){}
+}
+
+// Example & Reset
+document.getElementById('importExample').addEventListener('click', ()=>{ els.mode.value='text'; els.in.value='Hello World!'; });
+document.getElementById('clearAll').addEventListener('click', ()=>{ localStorage.clear(); location.reload(); });
+
+// URL Tools
+document.getElementById('urlEncodeBtn').addEventListener('click', ()=>{ document.getElementById('urlTool').value = encodeURIComponent(document.getElementById('urlTool').value); });
+document.getElementById('urlDecodeBtn').addEventListener('click', ()=>{ document.getElementById('urlTool').value = decodeURIComponent(document.getElementById('urlTool').value); });
+
+// QR Generator - FIXED
+document.getElementById('qrGenerateBtn').addEventListener('click', ()=>{
+   const txt = document.getElementById('qrInput').value;
+   if(!txt) return alert('Please enter text first');
+   new QRious({ element: els.qrCanvas, value: txt, size: 200 });
+});
+document.getElementById('qrDownloadBtn').addEventListener('click', ()=>{
+  const a = document.createElement('a'); a.href = els.qrCanvas.toDataURL(); a.download='qr_code.png'; a.click();
+});
+
+// Init Icons
+lucide.createIcons();
+</script>
+</body>
+</html>
